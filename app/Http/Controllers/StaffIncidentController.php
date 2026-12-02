@@ -74,6 +74,7 @@ class StaffIncidentController
 
         $logs = DB::table('incident_logs')
             ->leftJoin('users', 'users.id', '=', 'incident_logs.user_id')
+            ->leftJoin('agencies', 'agencies.id', '=', 'users.agency_id')
             ->where('incident_logs.incident_id', $id)
             ->orderBy('incident_logs.id')
             ->get([
@@ -83,6 +84,9 @@ class StaffIncidentController
                 'incident_logs.note',
                 'incident_logs.created_at',
                 'users.name as pelaku',
+                'incident_logs.user_id as pelaku_id',
+                'users.role as pelaku_peran',
+                'agencies.name as pelaku_instansi',
             ]);
 
         $allowed = $this->workflow->allowedFrom($incident->status);
@@ -95,6 +99,7 @@ class StaffIncidentController
             && ! in_array($incident->status, IncidentWorkflow::TERMINAL, true);
 
         $facilityInfo = app(\App\Services\FacilityRecommender::class)->forIncident($id);
+        $teamPanel = app(\App\Services\IncidentTeamService::class)->panel($id, $user);
 
         return view('staf.show', [
             'incident' => $incident,
@@ -105,6 +110,7 @@ class StaffIncidentController
             'agencyOptions' => $canAssign
                 ? DB::table('agencies')->orderBy('name')->get(['id', 'name', 'type'])
                 : collect(),
+            'teamPanel' => $teamPanel,
             'map' => $facilityInfo['map'],
             'facilityGroups' => $facilityInfo['groups'],
             'reporterHistory' => ($this->canAssign($user) && $incident->reporter_hash !== null)

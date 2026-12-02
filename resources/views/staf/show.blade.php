@@ -170,6 +170,75 @@
         @endif
     </section>
 
+    @isset($teamPanel)
+    <section id="tim">
+        <h2>Perjalanan tim</h2>
+
+        @if ($teamPanel['tim'] === [])
+            <p class="kecil">Belum ada tim yang berangkat.</p>
+        @else
+            <ul>
+                @foreach ($teamPanel['tim'] as $t)
+                    <li style="margin-bottom:10px;">
+                        <strong>{{ $t['label'] }}</strong> ({{ $t['instansi'] }})
+                        @if ($t['pimpinan'])&middot; pimpinan {{ $t['pimpinan'] }}@endif
+                        &middot; berangkat {{ $t['berangkat'] }} ({{ $t['sumber_berangkat'] }})
+                        @if ($t['batal'])
+                            &middot; dibatalkan{{ $t['alasan'] ? ': '.$t['alasan'] : '' }}
+                        @elseif ($t['tiba'])
+                            &middot; tiba {{ $t['tiba'] }} ({{ $t['sumber_tiba'] }}) &middot; perjalanan {{ $t['durasi'] }}
+                        @else
+                            &middot; <em>sedang menuju lokasi</em>
+                        @endif
+
+                        @if ($t['aktif'] && ($teamPanel['dispatcher'] || $t['milik_saya']))
+                            <form method="POST" action="{{ route('staf.tim.tiba', [$incident->id, $t['id']]) }}" style="margin-top:6px;">
+                                @csrf
+                                @if ($teamPanel['dispatcher'])
+                                    <input type="text" name="catatan" maxlength="120" placeholder="Sumber (misal: via radio)">
+                                    <input type="number" name="menit_lalu" min="0" max="180" placeholder="Menit lalu (opsional)">
+                                @endif
+                                <button type="submit">{{ $teamPanel['dispatcher'] ? 'Catat tiba' : 'Tiba di lokasi' }}</button>
+                            </form>
+                            <form method="POST" action="{{ route('staf.tim.batal', [$incident->id, $t['id']]) }}" style="margin-top:6px;">
+                                @csrf
+                                <input type="text" name="alasan" maxlength="120" placeholder="Alasan (opsional)">
+                                <button type="submit">Batalkan berangkat</button>
+                            </form>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+
+        @if ($teamPanel['bisa_berangkat'])
+            @if ($teamPanel['dispatcher'])
+                <form method="POST" action="{{ route('staf.tim.berangkat', $incident->id) }}" style="margin-top:10px;">
+                    @csrf
+                    <select name="agency_id" required>
+                        <option value="">-- Instansi --</option>
+                        @foreach ($teamPanel['instansi'] as $idInstansi => $namaInstansi)
+                            <option value="{{ $idInstansi }}">{{ $namaInstansi }}</option>
+                        @endforeach
+                    </select>
+                    <input type="text" name="label" maxlength="60" placeholder="Label tim (opsional)">
+                    <input type="text" name="catatan" maxlength="120" placeholder="Sumber (misal: via radio)">
+                    <input type="number" name="menit_lalu" min="0" max="180" placeholder="Menit lalu (opsional)">
+                    <button type="submit">Catat berangkat</button>
+                </form>
+                <p class="kecil">Dicatat atas nama tim berdasarkan radio atau telepon. Sumbernya tercatat sebagai dispatcher.</p>
+            @elseif ($teamPanel['tim_saya'] === null)
+                <form method="POST" action="{{ route('staf.tim.berangkat', $incident->id) }}" style="margin-top:10px;">
+                    @csrf
+                    <input type="text" name="label" maxlength="60" placeholder="Label tim (opsional, misal: Ambulans 1)">
+                    <button type="submit">Berangkat</button>
+                </form>
+                <p class="kecil">Hanya waktu yang dicatat. Posisi Anda tidak dikirim.</p>
+            @endif
+        @endif
+    </section>
+    @endisset
+
     <section>
         <h2>Instansi</h2>
         @if ($agencies->isEmpty())
@@ -286,7 +355,17 @@
                         <td>{{ $wib($log->created_at) }}</td>
                         <td>{{ $log->action }}</td>
                         <td>{{ $log->from_status ?: '-' }} &rarr; {{ $log->to_status ?: '-' }}</td>
-                        <td>{{ $log->pelaku ?: 'Sistem' }}</td>
+                        <td>
+                            @if ($canMark)
+                                {{ $log->pelaku ?: 'Sistem' }}
+                            @elseif (! $log->pelaku_peran)
+                                Sistem
+                            @elseif ((int) $log->pelaku_id === (int) auth()->id())
+                                Anda
+                            @else
+                                {{ ['dispatcher' => 'Dispatcher', 'admin' => 'Admin', 'responder' => 'Responder'][$log->pelaku_peran] ?? 'Petugas' }}{{ $log->pelaku_instansi ? ', '.$log->pelaku_instansi : '' }}
+                            @endif
+                        </td>
                         <td>{{ $log->note ?: '-' }}</td>
                     </tr>
                 @endforeach

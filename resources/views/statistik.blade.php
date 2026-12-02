@@ -86,6 +86,22 @@
             @endforeach
         </div>
 
+        <h2>Perjalanan tim ke lokasi</h2>
+        <div class="kartu">
+            <div class="kotak">
+                <strong>Waktu perjalanan tim</strong>
+                <div class="angka">{{ $format($data['travel']['median']) }}</div>
+                <div class="kecil">median dari {{ $data['travel']['count'] }} tim</div>
+                <div class="kecil">
+                    rata-rata {{ $format($data['travel']['mean']) }} &middot;
+                    tercepat {{ $format($data['travel']['min']) }} &middot;
+                    terlama {{ $format($data['travel']['max']) }}
+                </div>
+                <div class="kecil">masih menuju lokasi: {{ $data['travel']['pending'] }}</div>
+                <div class="kecil">Dihitung dari berangkat sampai tiba. Tim yang dibatalkan tidak dihitung. Waktu dicatat responder atau dispatcher (berdasarkan radio atau telepon).</div>
+            </div>
+        </div>
+
         <h2>Ringkasan laporan</h2>
         <table>
             <tr><th>Laporan yang dihitung</th><td>{{ $data['total'] }}</td></tr>

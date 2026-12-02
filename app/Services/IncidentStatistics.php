@@ -81,6 +81,7 @@ class IncidentStatistics
             ->all();
 
         return [
+            'travel' => $this->travel($ids),
             'total' => $counted->count(),
             'total_semua' => $all->count(),
             'ditandai' => [
@@ -100,6 +101,50 @@ class IncidentStatistics
             )->count(),
             'status' => $counted->groupBy('status')->map(fn ($g) => $g->count())->all(),
         ];
+    }
+
+    /** Waktu perjalanan tim: dari berangkat sampai tiba. Tim yang dibatalkan tidak dihitung. */
+    public function travel(array $incidentIds): array
+    {
+        $hasil = ['count' => 0, 'pending' => 0, 'median' => null, 'mean' => null, 'min' => null, 'max' => null];
+
+        if ($incidentIds === []) {
+            return $hasil;
+        }
+
+        $tim = DB::table('incident_teams')
+            ->join('incidents', 'incidents.id', '=', 'incident_teams.incident_id')
+            ->whereIn('incident_teams.incident_id', $incidentIds)
+            ->whereNull('incident_teams.stopped_at')
+            ->get(['incident_teams.departed_at', 'incident_teams.arrived_at', 'incidents.status']);
+
+        $durations = [];
+
+        foreach ($tim as $t) {
+            if ($t->arrived_at === null) {
+                if (! in_array($t->status, IncidentWorkflow::TERMINAL, true)) {
+                    $hasil['pending']++;
+                }
+
+                continue;
+            }
+
+            $detik = Carbon::parse($t->arrived_at)->getTimestamp() - Carbon::parse($t->departed_at)->getTimestamp();
+
+            if ($detik >= 0) {
+                $durations[] = $detik;
+            }
+        }
+
+        if ($durations !== []) {
+            $hasil['count'] = count($durations);
+            $hasil['median'] = $this->median($durations);
+            $hasil['mean'] = (int) round(array_sum($durations) / count($durations));
+            $hasil['min'] = min($durations);
+            $hasil['max'] = max($durations);
+        }
+
+        return $hasil;
     }
 
     public function median(array $values): ?float

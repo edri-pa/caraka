@@ -50,6 +50,12 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureUserHasRole::class.':dispa
             ->whereNumber('id')->name('staf.laporan.tanda');
         Route::post('/laporan/{id}/tanda/hapus', [\App\Http\Controllers\StaffIncidentController::class, 'clearFlag'])
             ->whereNumber('id')->name('staf.laporan.tanda.hapus');
+        Route::post('/laporan/{id}/tim/berangkat', [\App\Http\Controllers\IncidentTeamController::class, 'depart'])
+            ->whereNumber('id')->name('staf.tim.berangkat');
+        Route::post('/laporan/{id}/tim/{team}/tiba', [\App\Http\Controllers\IncidentTeamController::class, 'arrive'])
+            ->whereNumber(['id', 'team'])->name('staf.tim.tiba');
+        Route::post('/laporan/{id}/tim/{team}/batal', [\App\Http\Controllers\IncidentTeamController::class, 'cancel'])
+            ->whereNumber(['id', 'team'])->name('staf.tim.batal');
     });
 
 Route::get('/dispatcher/laporan/ringkasan', [\App\Http\Controllers\DispatcherIncidentController::class, 'summary'])
