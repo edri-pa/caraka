@@ -24,6 +24,7 @@
         <li>Lokasi: koordinat GPS bila Anda mengizinkan, atau kecamatan dan patokan lokasi yang Anda tulis.</li>
         <li>Nomor HP, hanya bila Anda mengisinya. Sistem juga menyimpan versi sandi (hash) dari nomor itu untuk mengenali laporan berulang tanpa menampilkan nomornya.</li>
         <li>Waktu laporan. Alamat IP dipakai untuk membatasi penyalahgunaan dan dapat tercatat di log server.</li>
+        <li>Untuk petugas: waktu keberangkatan dan kedatangan tim pada suatu laporan. Lokasi petugas tidak dikumpulkan.</li>
     </ul>
 
     <h2>Untuk apa data dipakai</h2>
@@ -33,6 +34,7 @@
     <ul>
         <li>Dispatcher dan admin dapat melihat laporan secara lengkap, termasuk nomor HP.</li>
         <li>Responder hanya melihat tugas yang ditugaskan ke instansinya. Nomor HP pelapor dapat dilihat responder yang ditugaskan selama tugas berjalan, hanya untuk menemukan lokasi dan menangani kejadian. Setiap akses tercatat, dan nomor disembunyikan dari responder setelah tugas ditutup.</li>
+        <li>Riwayat laporan menampilkan nama petugas hanya kepada dispatcher dan admin. Responder hanya melihat "Anda", atau peran dan instansi petugas lain.</li>
         <li>Halaman status publik hanya menampilkan nomor referensi, status, jenis kejadian, kecamatan, dan waktu.</li>
     </ul>
 

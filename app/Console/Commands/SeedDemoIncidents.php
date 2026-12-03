@@ -12,6 +12,13 @@ class SeedDemoIncidents extends Command
 {
     private const PREFIX = 'DEMO';
 
+    /** Tim demo (fiktif): [jenis instansi, label, detik berangkat, detik tiba atau null] per nomor referensi. */
+    private const TIM = [
+        'DEMO000001' => [['medis', 'Ambulans 1', 130, 420], ['polisi', 'Patroli 1', 150, 480]],
+        'DEMO000002' => [['damkar', 'Damkar 1', 200, 600]],
+        'DEMO000003' => [['bpbd', 'Tim BPBD 1', 330, null]],
+    ];
+
     protected $signature = 'demo:isi {--ulang : Hapus data demo lama lalu isi ulang} {--hapus : Hanya hapus data demo} {--paksa : Izinkan di lingkungan production}';
 
     protected $description = 'Isi atau hapus laporan DEMO fiktif agar dashboard tidak kosong saat demo';
@@ -52,10 +59,81 @@ class SeedDemoIncidents extends Command
             }
         }
 
-        $this->info("{$dibuat} laporan demo dibuat (semuanya FIKTIF).");
+        $tim = $this->buatTim();
+
+        $this->info("{$dibuat} laporan demo dan {$tim} tim dibuat (semuanya FIKTIF).");
         $this->warn('Jangan memakai data demo sebagai bukti uji. Hapus dengan: sail artisan demo:isi --hapus');
 
         return self::SUCCESS;
+    }
+
+    /** Tim demo fiktif: dicatat "dicatat dispatcher", tanpa pimpinan akun. Ikut terhapus bersama laporannya. */
+    private function buatTim(): int
+    {
+        $jumlah = 0;
+
+        foreach (self::TIM as $ref => $daftar) {
+            $laporan = DB::table('incidents')->where('reference', $ref)->first(['id', 'reported_at', 'status']);
+
+            if ($laporan === null) {
+                continue;
+            }
+
+            foreach ($daftar as [$jenis, $label, $berangkat, $tiba]) {
+                $agensi = DB::table('agencies')->where('type', $jenis)->orderBy('id')->first(['id', 'name']);
+
+                if ($agensi === null) {
+                    continue;
+                }
+
+                $lapor = \Carbon\Carbon::parse($laporan->reported_at);
+                $waktuBerangkat = (clone $lapor)->addSeconds($berangkat)->format('Y-m-d H:i:s');
+                $waktuTiba = $tiba === null ? null : (clone $lapor)->addSeconds($tiba)->format('Y-m-d H:i:s');
+
+                DB::table('incident_teams')->insert([
+                    'incident_id' => $laporan->id,
+                    'agency_id' => $agensi->id,
+                    'leader_user_id' => null,
+                    'label' => $label,
+                    'departed_at' => $waktuBerangkat,
+                    'departed_source' => 'dispatcher',
+                    'departed_note' => 'DEMO (fiktif)',
+                    'departed_by' => null,
+                    'arrived_at' => $waktuTiba,
+                    'arrived_source' => $waktuTiba === null ? null : 'dispatcher',
+                    'arrived_note' => $waktuTiba === null ? null : 'DEMO (fiktif)',
+                    'arrived_by' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                DB::table('incident_logs')->insert([
+                    'incident_id' => $laporan->id,
+                    'user_id' => null,
+                    'action' => 'tim_berangkat',
+                    'from_status' => $laporan->status,
+                    'to_status' => $laporan->status,
+                    'note' => "Tim {$label} ({$agensi->name}) berangkat; dicatat dispatcher: DEMO (fiktif).",
+                    'created_at' => $waktuBerangkat,
+                ]);
+
+                if ($waktuTiba !== null) {
+                    DB::table('incident_logs')->insert([
+                        'incident_id' => $laporan->id,
+                        'user_id' => null,
+                        'action' => 'tim_tiba',
+                        'from_status' => $laporan->status,
+                        'to_status' => $laporan->status,
+                        'note' => "Tim {$label} tiba di lokasi; dicatat dispatcher: DEMO (fiktif).",
+                        'created_at' => $waktuTiba,
+                    ]);
+                }
+
+                $jumlah++;
+            }
+        }
+
+        return $jumlah;
     }
 
     private function hapus(): int

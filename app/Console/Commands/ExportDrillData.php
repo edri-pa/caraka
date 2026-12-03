@@ -13,6 +13,7 @@ class ExportDrillData extends Command
         'no', 'kategori', 'sumber_lokasi', 'akurasi_m', 'korban_luka', 'sos', 'status_akhir', 'ditandai',
         'prioritas', 'skor_sinyal', 'waktu_lapor_wib',
         'detik_diverifikasi', 'detik_ditugaskan', 'detik_ditangani', 'detik_selesai',
+        'jumlah_tim', 'detik_berangkat', 'detik_tiba', 'detik_perjalanan',
     ];
 
     private const STAGES = ['diverifikasi', 'ditugaskan', 'ditangani', 'selesai'];
@@ -52,6 +53,47 @@ class ExportDrillData extends Command
             ->selectRaw('incident_id, to_status, min(created_at) as first_at')
             ->get()
             ->groupBy('incident_id');
+
+        $tim = DB::table('incident_teams')
+            ->whereNull('stopped_at')
+            ->get(['incident_id', 'departed_at', 'arrived_at'])
+            ->groupBy('incident_id');
+
+        // Per laporan: jumlah tim aktif, lalu tim pertama berangkat, tim pertama tiba, dan perjalanan tercepat (detik).
+        $ringkasTim = function (object $l) use ($tim): array {
+            $daftar = $tim->get($l->id, collect());
+            $lapor = Carbon::parse($l->reported_at)->getTimestamp();
+            $berangkat = [];
+            $tiba = [];
+            $perjalanan = [];
+
+            foreach ($daftar as $t) {
+                $b = Carbon::parse($t->departed_at)->getTimestamp();
+
+                if ($b - $lapor >= 0) {
+                    $berangkat[] = $b - $lapor;
+                }
+
+                if ($t->arrived_at !== null) {
+                    $a = Carbon::parse($t->arrived_at)->getTimestamp();
+
+                    if ($a - $lapor >= 0) {
+                        $tiba[] = $a - $lapor;
+                    }
+
+                    if ($a - $b >= 0) {
+                        $perjalanan[] = $a - $b;
+                    }
+                }
+            }
+
+            return [
+                $daftar->count(),
+                $berangkat === [] ? '' : min($berangkat),
+                $tiba === [] ? '' : min($tiba),
+                $perjalanan === [] ? '' : min($perjalanan),
+            ];
+        };
 
         $handle = fopen($berkas, 'w');
 
@@ -94,6 +136,7 @@ class ExportDrillData extends Command
                 $detik('ditugaskan'),
                 $detik('ditangani'),
                 $detik('selesai'),
+                ...$ringkasTim($l),
             ], ',', '"', '');
         }
 
